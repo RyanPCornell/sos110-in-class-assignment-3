@@ -577,6 +577,7 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
 .rv-i-list{margin:0; padding-left:1.1rem; display:flex; flex-direction:column; gap:.3rem; font-family:'Merriweather',serif; font-size:.8rem; line-height:1.55; color:#2f3f38;}
 .rv-i-list b{color:var(--forest);} .rv-i-list b.pos{color:#2f6b3f;} .rv-i-list b.neg{color:#A4373A;}
 .rv-anseg{margin-top:-.3rem; color:#6D597A; font-style:italic;}
+.rv-band input.rv-locked{background:#f1efe8; color:#6b6658; cursor:not-allowed;}
 .rv-ui{font-family:'Inter',sans-serif; font-size:.92em; font-weight:700; color:var(--forest); background:#f0efe8; border-radius:5px; padding:0 .3rem; white-space:nowrap;}
 
 @media(max-width:1100px){
@@ -1197,7 +1198,13 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
     function codeStatus(){ var c=String(doc.code||'').trim(), m=codeMatch();
       bCodeStat.textContent= !c? '' : m? '✓ '+rvDayLabel(m) : 'not recognized';
       bCodeStat.className='rv-codestat'+(c? (m? ' ok' : ' no') : ''); bCode.classList.toggle('ok',!!m); }
-    function syncBand(){ bTitle.value=doc.title||''; bName.value=doc.name||''; bCode.value=doc.code||''; codeStatus(); }
+    /* a worked example is marked by its title and name; while one is up, those two fields are locked until Clear */
+    function isEx(){ return /^Example:/.test(String(doc.title||'')) && doc.name==='Worked example'; }
+    function syncBand(){ bTitle.value=doc.title||''; bName.value=doc.name||''; bCode.value=doc.code||''; codeStatus();
+      var ex=isEx(); [bTitle,bName].forEach(function(f){ f.readOnly=ex; f.classList.toggle('rv-locked',ex);
+        f.title= ex? 'This is the worked example. Click Clear to start your own poster.' : ''; }); }
+    [bTitle,bName].forEach(function(f){ f.addEventListener('focus',function(){ if(f.readOnly)
+      toast('This is the worked example. Click <b>Clear</b> to start your own poster, then add your title and name.',4200); }); });
     bTitle.addEventListener('input',function(){ doc.title=bTitle.value; renderPanel(); bandCommit(); });
     bName.addEventListener('input',function(){ doc.name=bName.value; renderPanel(); bandCommit(); });
     bCode.addEventListener('input',function(){ doc.code=bCode.value; codeStatus(); renderPanel(); bandCommit(); });
@@ -1318,7 +1325,10 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
         var go=function(){ load(d); toast('Opened <b>'+esc(f.name)+'</b>.'); };
         if(doc.nodes.length) confirmBox('Open <b>'+esc(f.name)+'</b>? It replaces what is on the canvas now. You can Undo afterwards.','Open it',go); else go(); };
       rd.readAsText(f); });
-    $('[data-clear]').addEventListener('click',function(){ closeInsp(); if(!doc.nodes.length){ toast('The canvas is already empty.'); return; }
+    $('[data-clear]').addEventListener('click',function(){ closeInsp();
+      if(isEx()){ confirmBox('Clear the worked example? Its diagram, title, name, answers and takeaways all go, so you can start your own poster. Undo brings it back.','Clear it',
+        function(){ var c=doc.code, d=blank(); d.code=c||''; load(d); setTimeout(function(){ bTitle.focus(); },60); }); return; }
+      if(!doc.nodes.length){ toast('The canvas is already empty.'); return; }
       confirmBox('Clear the diagram? Every piece and arrow goes. Your title, name, answers and takeaways stay, and Undo brings it all back.','Clear it',
         function(){ doc.nodes=[]; doc.links=[]; sel=null; pend=null; hiLoop=null; render(); commit(); }); });
 
