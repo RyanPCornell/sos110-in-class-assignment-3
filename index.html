@@ -1143,7 +1143,7 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
       if(view!=='all'){ var none=!doc.nodes.some(function(n){ return n.era; });
         toast(none? 'Nothing is tagged to an era yet. Double-click a piece and choose <b>Engineered</b> or <b>Restoration</b>.' : 'Showing the <b>'+ERA[view].n.toLowerCase()+'</b>. Untagged pieces belong to both.',3400); } }); });
     /* more room: the world grows and every position scales with it, so pieces keep their lanes */
-    $$('[data-zoom]').forEach(function(b){ b.addEventListener('click',function(){ var z0=doc.zoom||0, z=clamp(z0+(+b.dataset.zoom),0,ZW.length-1); if(z===z0) return;
+    $$('[data-zoom]').forEach(function(b){ b.addEventListener('click',function(){ var z0=doc.zoom||0, z=clamp(z0+(+b.dataset.zoom),0,ZW.length-1); if(z===z0){ toast(+b.dataset.zoom>0? 'That is the most room there is.' : 'That is as close together as it goes.'); return; }
       var f=ZW[z]/ZW[z0]; doc.nodes.forEach(function(n){ n.x=Math.round(n.x*f); n.y=Math.round(n.y*f); }); doc.zoom=z; render(); commit();
       toast(z>z0? 'More room: everything spread out.' : 'Pulled closer together.'); }); });
 
@@ -1208,6 +1208,11 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
     bTitle.addEventListener('input',function(){ doc.title=bTitle.value; renderPanel(); bandCommit(); });
     bName.addEventListener('input',function(){ doc.name=bName.value; renderPanel(); bandCommit(); });
     bCode.addEventListener('input',function(){ doc.code=bCode.value; codeStatus(); renderPanel(); bandCommit(); });
+    /* closing or reloading the tab inside the save delay still keeps the last change */
+    function flushSave(){ if(bandT){ clearTimeout(bandT); bandT=null; commit(); }
+      if(saveT){ clearTimeout(saveT); saveT=null; try{ localStorage.setItem(STORE, snap()); }catch(e){} } }
+    window.addEventListener('pagehide',flushSave);
+    document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') flushSave(); });
 
     /* ═══════ feedback loops: every closed circle of arrows ═══════ */
     function findLoops(){
@@ -1245,7 +1250,7 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
         {ok:io>=1, t:'Boundaries: an input or output', d: io? io+' crossing the boundary' : 'a linked parallelogram'},
         {ok:emer>=1, t:'Emergence', d: emer? emer+' callout'+(emer===1?'':'s') : 'add an emergence callout'},
         {ok:ans===6, t:'Text boxes answer the six questions', d:ans+' of 6 answered'},
-        {ok:words(doc.summary)>=20, t:'Summary of key takeaways', d: words(doc.summary)>=20? 'written' : 'open ✎ Takeaways'}
+        {ok:words(doc.summary)>=20, t:'Summary of key takeaways', d: words(doc.summary)>=20? 'written' : words(doc.summary)? words(doc.summary)+' words so far, aim for 20+' : 'open ✎ Takeaways'}
       ];
       return {checks:checks, loops:loops, cross:cross}; }
     var loopsCache=[];
@@ -1294,7 +1299,7 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
       openModal(ansM); setTimeout(function(){ var f=ansList.querySelector('[data-ans]'); if(f) f.focus(); },40); });
     /* ── takeaways ── */
     var sumM=$('[data-summodal]'), sumTa=$('[data-sum]');
-    function sumCount(){ var w=words(sumTa.value); $('[data-sumcount]').textContent= w? w+' word'+(w===1?'':'s')+'.' : ''; }
+    function sumCount(){ var w=words(sumTa.value); $('[data-sumcount]').textContent= w? w+' word'+(w===1?'':'s')+(w<20? ', aim for 20 or more.' : '.') : ''; }
     sumTa.addEventListener('input',function(){ doc.summary=sumTa.value; sumCount(); renderPanel(); bandCommit(); });
     $('[data-sumbtn]').addEventListener('click',function(){ closeInsp(); sumTa.value=doc.summary||''; sumCount(); openModal(sumM); setTimeout(function(){ sumTa.focus(); },40); });
 
@@ -1326,8 +1331,12 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
         if(doc.nodes.length) confirmBox('Open <b>'+esc(f.name)+'</b>? It replaces what is on the canvas now. You can Undo afterwards.','Open it',go); else go(); };
       rd.readAsText(f); });
     $('[data-clear]').addEventListener('click',function(){ closeInsp();
-      if(isEx()){ confirmBox('Clear the worked example? Its diagram, title, name, answers and takeaways all go, so you can start your own poster. Undo brings it back.','Clear it',
-        function(){ var c=doc.code, d=blank(); d.code=c||''; load(d); setTimeout(function(){ bTitle.focus(); },60); }); return; }
+      if(isEx()){ var mine=null; try{ mine=clean(JSON.parse(localStorage.getItem(STORE+':mine')||'null')); }catch(e){}
+        confirmBox(mine? 'Clear the worked example? <b>Your own poster comes back</b>, just as you left it.'
+                       : 'Clear the worked example? Its diagram, title, name, answers and takeaways all go, so you can start your own poster. Undo brings it back.','Clear it',
+          function(){ var c=doc.code, d=mine||blank(); if(!String(d.code||'').trim()) d.code=c||'';
+            try{ localStorage.removeItem(STORE+':mine'); }catch(e){}
+            load(d); if(!mine) setTimeout(function(){ bTitle.focus(); },60); else toast('Your own poster is back.'); }); return; }
       if(!doc.nodes.length){ toast('The canvas is already empty.'); return; }
       confirmBox('Clear the diagram? Every piece and arrow goes. Your title, name, answers and takeaways stay, and Undo brings it all back.','Clear it',
         function(){ doc.nodes=[]; doc.links=[]; sel=null; pend=null; hiLoop=null; render(); commit(); }); });
@@ -1393,10 +1402,14 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
       A('n5','n10','p'); A('n10','n9','n'); A('n9','n8','f'); A('n1','n3','f');
       d.seq=15; return d; } };
     $('[data-example]').addEventListener('change',function(e){ var k=e.target.value; e.target.value=''; if(!EXAMPLES[k]) return; closeInsp();
-      var go=function(){ load(EXAMPLES[k]());
-        toast(k==='shade'? 'Read it left to right: the parking lot on the left, the shade park on the right. Click a loop in the panel to light it up, or try <b>Show</b>. Undo brings your own work back.'
-                         : 'The worked example is loaded. Undo brings your own work back.', k==='shade'? 7000 : 3600); };
-      if(doc.nodes.length) confirmBox('Load the worked example? It replaces what is on the canvas now. You can Undo afterwards.','Load it',go); else go(); });
+      var go=function(){ var mine=doc, ex=EXAMPLES[k](), had=false; ex.code=mine.code||'';
+        if(!isEx() && (mine.nodes.length || String(mine.title||'').trim())){ try{ localStorage.setItem(STORE+':mine', JSON.stringify(mine)); had=true; }catch(e){} }
+        else if(!isEx()){ try{ localStorage.removeItem(STORE+':mine'); }catch(e){} }
+        else { try{ had=!!localStorage.getItem(STORE+':mine'); }catch(e){} }
+        load(ex); var back= had? ' <b>Clear</b> brings your own poster back.' : ' <b>Clear</b> it to start your own.';
+        toast(k==='shade'? 'Read it left to right: the parking lot on the left, the shade park on the right. Click a loop in the panel to light it up, or try <b>Show</b>.'+back
+                         : 'The worked example is loaded.'+back, k==='shade'? 7000 : 3600); };
+      if(doc.nodes.length) confirmBox(isEx()? 'Switch to the other worked example?' : 'Load the worked example? Your own poster is set aside, and <b>Clear</b> brings it back when you are done looking.','Load it',go); else go(); });
 
     /* ═══════ Save as PDF: one landscape poster ═══════ */
     function pesc(t){ return esc(t).replace(/\n/g,'<br>'); }
@@ -1432,7 +1445,7 @@ body.r3-host .ag-root,body.r3-host .bg3-root{padding-top:2.9rem;}
       closeInsp(); var keepLoop=hiLoop; hiLoop=null;
       var title=String(doc.title||'').trim()||'Untitled poster', when=new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'});
       var cm=codeMatch(), cd=String(doc.code||'').trim();
-      var codeBox= cd? '<div class="code'+(cm?'':' no')+'"><div class="k">In-class code</div><b>'+esc(cd)+'</b><i>'+(cm? 'matches class on '+esc(rvDayLabel(cm)) : 'not an in-class code')+'</i></div>'
+      var codeBox= cd? '<div class="code'+(cm?'':' no')+'"><div class="k">In-class code</div><b>'+esc(cm? rvCode(cm) : cd)+'</b><i>'+(cm? 'matches class on '+esc(rvDayLabel(cm)) : 'not an in-class code')+'</i></div>'
                      : '<div class="code no"><div class="k">In-class code</div><b>&mdash;</b><i>none entered</i></div>';
       var boxes=LANES.map(function(L){ return '<div class="box" style="--lc:'+L.c+'"><h2>'+L.n+' systems</h2>'+
         QS.filter(function(q){ return q.lane===L.k; }).map(function(q){ var a=String(doc.answers[q.k]||'').trim();
