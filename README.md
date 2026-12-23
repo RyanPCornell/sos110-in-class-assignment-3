@@ -2,7 +2,7 @@
 
 A five-slide web deck for In-class Assignment 3.
 
-**Live:** https://ryanpcornell.github.io/sos110-review-assignment-3/
+**Live:** https://ryanpcornell.github.io/sos110-in-class-assignment-3/
 
 1. **Title**: a hand-drawn cross-section of the river, concrete channel beside a restored river.
 2. **Before You Build**: the PBS *Earth Focus* episode "Reimagining the Los Angeles River" (embedded; it loads only
