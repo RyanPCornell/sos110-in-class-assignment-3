@@ -1,6 +1,6 @@
-# SOS 110 · In-Class Review Assignment 3: The Los Angeles River as a System
+# SOS 110 · In-class Assignment 3: The Los Angeles River as a System
 
-A five-slide web deck for In-Class Review Assignment 3.
+A five-slide web deck for In-class Assignment 3.
 
 **Live:** https://ryanpcornell.github.io/sos110-review-assignment-3/
 
